@@ -1,0 +1,2320 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>學測英文單字 AI 模擬測驗系統 (Level 1-6)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="switchView('home')">
+                <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-md shadow-indigo-200">
+                    GSAT
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg text-slate-900 leading-tight">學測英文單字 AI 模擬器</h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500">大考中心 Level 1–6 漸進式出題</p>
+                </div>
+            </div>
+            
+            <!-- 導覽按鈕 -->
+            <nav class="flex items-center space-x-1 sm:space-x-2">
+                <button onclick="switchView('home')" id="nav-home" class="nav-btn px-2.5 sm:px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-indigo-50 text-indigo-700 transition">
+                    開始測驗
+                </button>
+                <button onclick="switchView('mistake-book')" id="nav-mistake-book" class="nav-btn px-2.5 sm:px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition flex items-center space-x-1">
+                    <span>錯題本</span>
+                    <span id="mistake-badge" class="bg-rose-500 text-white text-xs px-1.5 py-0.5 rounded-full hidden">0</span>
+                </button>
+                <button onclick="switchView('history')" id="nav-history" class="nav-btn px-2.5 sm:px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
+                    測驗紀錄
+                </button>
+                <button onclick="openAccountModal()" id="nav-account" class="px-2.5 sm:px-3 py-2 rounded-lg text-xs sm:text-sm font-medium border border-indigo-200 bg-indigo-50/60 text-indigo-700 hover:bg-indigo-100 transition flex items-center space-x-1.5" title="帳號與雲端錯題本同步">
+                    <span id="account-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="account-status-label" class="max-w-[90px] sm:max-w-[120px] truncate">連線中...</span>
+                </button>
+                <button onclick="openApiKeyModal()" id="nav-apikey" class="px-2.5 sm:px-3 py-2 rounded-lg text-xs sm:text-sm font-medium border border-slate-200 text-slate-600 hover:bg-slate-100 transition flex items-center space-x-1" title="設定 Gemini API Key">
+                    <span>🔑</span>
+                    <span class="hidden md:inline" id="apikey-status-label">AI 金鑰</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- 全域提示訊息框 -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+    <!-- 右鍵單字收藏自訂選單 -->
+    <div id="word-context-menu" class="fixed z-50 hidden bg-white rounded-xl shadow-2xl border border-slate-200 py-1.5 min-w-[220px] fade-in">
+        <div class="px-3.5 py-2 border-b border-slate-100 flex items-center justify-between gap-2">
+            <span id="ctx-word-preview" class="font-bold text-indigo-700 text-sm truncate max-w-[160px]">word</span>
+            <span class="text-[10px] px-1.5 py-0.5 bg-indigo-50 text-indigo-600 rounded font-semibold">英文單字</span>
+        </div>
+        <button id="ctx-btn-add-word" onclick="addWordFromContextMenu()" class="w-full text-left px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center space-x-2 transition">
+            <span>📌</span>
+            <span>加入單字錯題本</span>
+        </button>
+        <button id="ctx-btn-speak-word" onclick="speakContextMenuWord()" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 flex items-center space-x-2 transition">
+            <span>🔊</span>
+            <span>朗讀此單字發音</span>
+        </button>
+    </div>
+
+    <!-- 主內容區 -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 sm:px-6 py-8">
+
+        <!-- ================= 1. 首頁與難度設定區 ================= -->
+        <section id="view-home" class="fade-in space-y-6">
+            <!-- 外部部署未設定 API Key 時的友善提醒橫幅 -->
+            <div id="apikey-warning-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-start space-x-3">
+                    <span class="text-2xl">🔑</span>
+                    <div>
+                        <h3 class="text-sm font-bold text-amber-900">尚未設定 Gemini API Key（外部網頁模式）</h3>
+                        <p class="text-xs text-amber-700 mt-0.5">
+                            若您是透過公開網址開啟此網頁，請先設定免費的 Google Gemini API Key，才能即時讓 AI 生成全新題目。
+                        </p>
+                    </div>
+                </div>
+                <button onclick="openApiKeyModal()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-sm transition whitespace-nowrap self-start sm:self-center">
+                    立即設定金鑰
+                </button>
+            </div>
+
+            <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
+                    <div>
+                        <span class="inline-block px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-full mb-2">
+                            108課綱大考單字表全涵蓋
+                        </span>
+                        <h2 class="text-2xl font-bold text-slate-900">建立專屬學測前十題模擬考</h2>
+                        <p class="text-slate-600 text-sm mt-1">
+                            AI 將根據您設定的難度曲線，即時生成 10 題句長 10–30 字、語境多元且詞性一致的仿真單字題。
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 難度設定表單 -->
+                <div class="mt-6 space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- 起始難度 -->
+                        <div class="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                            <label class="block text-sm font-bold text-slate-700 mb-2">
+                                第 1 題起始難度 (Start Level)
+                            </label>
+                            <select id="start-level" onchange="validateLevels()" class="w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-slate-800 font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                                <option value="1" selected>Level 1 (基礎生活單字)</option>
+                                <option value="2">Level 2 (國中進階至高一基礎)</option>
+                                <option value="3">Level 3 (高一核心單字)</option>
+                                <option value="4">Level 4 (高二核心單字 - 學測主力)</option>
+                                <option value="5">Level 5 (高三進階單字 - 鑑別度關鍵)</option>
+                                <option value="6">Level 6 (高三高階單字 - 頂標挑戰)</option>
+                            </select>
+                            <p class="text-xs text-slate-500 mt-2">模擬正式學測通常由 Level 2 或 Level 3 開始暖身。</p>
+                        </div>
+
+                        <!-- 最高難度 -->
+                        <div class="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                            <label class="block text-sm font-bold text-slate-700 mb-2">
+                                第 10 題目標難度 (Target Level)
+                            </label>
+                            <select id="end-level" onchange="validateLevels()" class="w-full bg-white border border-slate-300 rounded-lg px-4 py-2.5 text-slate-800 font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                                <option value="1">Level 1 (基礎生活單字)</option>
+                                <option value="2">Level 2 (國中進階至高一基礎)</option>
+                                <option value="3">Level 3 (高一核心單字)</option>
+                                <option value="4">Level 4 (高二核心單字 - 學測主力)</option>
+                                <option value="5">Level 5 (高三進階單字 - 鑑別度關鍵)</option>
+                                <option value="6" selected>Level 6 (高三高階單字 - 頂標挑戰)</option>
+                            </select>
+                            <p class="text-xs text-slate-500 mt-2">第 1 題至第 10 題將會平滑地逐步提升至目標難度。</p>
+                        </div>
+                    </div>
+
+                    <!-- 難度上升曲線預覽 -->
+                    <div class="bg-indigo-50/60 p-5 rounded-xl border border-indigo-100">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-bold text-indigo-900">題目難度漸進曲線預覽 (第 1 題 → 第 10 題)</span>
+                            <span id="preset-badge" class="text-xs font-medium text-indigo-600 bg-white px-2.5 py-1 rounded-md border border-indigo-200">
+                                完整漸進模式 (L1 → L6)
+                            </span>
+                        </div>
+                        <div id="level-curve-preview" class="grid grid-cols-5 sm:grid-cols-10 gap-2"></div>
+                    </div>
+
+                    <!-- 快速預設按鈕 -->
+                    <div class="flex flex-wrap items-center gap-2 pt-2">
+                        <span class="text-xs font-semibold text-slate-500 mr-1">快速難度配置：</span>
+                        <button type="button" onclick="applyPreset(1, 6)" class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+                            全範圍漸進 (L1→L6)
+                        </button>
+                        <button type="button" onclick="applyPreset(2, 5)" class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+                            標準學測模擬 (L2→L5)
+                        </button>
+                        <button type="button" onclick="applyPreset(4, 6)" class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+                            頂標魔王衝刺 (L4→L6)
+                        </button>
+                        <button type="button" onclick="applyPreset(1, 3)" class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">
+                            高一基礎打底 (L1→L3)
+                        </button>
+                    </div>
+
+                    <!-- 開始按鈕 -->
+                    <div class="pt-4">
+                        <button onclick="startQuiz()" class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-lg rounded-xl shadow-lg shadow-indigo-200 transition flex items-center justify-center space-x-2">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                            <span>AI 立即生成 10 道全新學測單字題</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 特色說明卡片 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="w-9 h-9 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center font-bold mb-3">
+                        AI
+                    </div>
+                    <h3 class="font-bold text-slate-800 text-sm">題型與情境絕不重複</h3>
+                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">每題皆隨機抽取不同生活、科普、歷史、職場或環境語境，並嚴格控制句長在 10–30 字。</p>
+                </div>
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="w-9 h-9 bg-amber-100 text-amber-600 rounded-lg flex items-center justify-center font-bold mb-3">
+                        L1-6
+                    </div>
+                    <h3 class="font-bold text-slate-800 text-sm">精準對應大考詞彙表</h3>
+                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">四個選項嚴格維持相同詞性與相同難度分級，完美還原學測誘答選項設計邏輯。</p>
+                </div>
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="w-9 h-9 bg-rose-100 text-rose-600 rounded-lg flex items-center justify-center font-bold mb-3">
+                        📚
+                    </div>
+                    <h3 class="font-bold text-slate-800 text-sm">自動錯題本與本機存檔</h3>
+                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">答錯題目自動收錄至錯題本，附完整中文翻譯、選項字義與詳解，支援隨時複習。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 2. AI 題目生成載入畫面 ================= -->
+        <section id="view-loading" class="hidden fade-in">
+            <div class="bg-white rounded-2xl p-10 sm:p-14 shadow-sm border border-slate-200 text-center space-y-6">
+                <div class="relative w-20 h-20 mx-auto">
+                    <div class="absolute inset-0 border-4 border-indigo-100 rounded-full"></div>
+                    <div class="absolute inset-0 border-4 border-indigo-600 rounded-full border-t-transparent animate-spin"></div>
+                    <div class="absolute inset-0 flex items-center justify-center text-indigo-600 font-bold text-sm">
+                        AI 出題
+                    </div>
+                </div>
+                <div class="space-y-2 max-w-md mx-auto">
+                    <h3 class="text-xl font-bold text-slate-900">正在為您量身打造 10 道學測單字題...</h3>
+                    <p id="loading-status-text" class="text-sm text-slate-500">
+                        正在依據 Level 1 至 Level 6 詞庫構思多樣化語境與干擾選項...
+                    </p>
+                </div>
+                <div class="max-w-xs mx-auto bg-slate-100 rounded-full h-2 overflow-hidden">
+                    <div id="loading-progress-bar" class="bg-indigo-600 h-full transition-all duration-500" style="width: 25%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 3. 測驗進行中畫面 ================= -->
+        <section id="view-quiz" class="hidden fade-in space-y-6">
+            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center space-x-3">
+                    <span class="text-sm font-bold text-slate-500">題號</span>
+                    <span id="quiz-q-number" class="text-2xl font-extrabold text-indigo-600">1 / 10</span>
+                    <span id="quiz-q-level" class="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold rounded-lg">
+                        Level 1
+                    </span>
+                    <span id="quiz-q-pos" class="px-2.5 py-1 bg-slate-100 text-slate-600 text-xs font-medium rounded-lg">
+                        名詞 (n.)
+                    </span>
+                </div>
+                <div id="quiz-dots" class="flex items-center space-x-1.5"></div>
+            </div>
+
+            <div class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                <div class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                        <span id="quiz-q-topic">情境主題：日常生活</span>
+                        <div class="flex items-center space-x-3">
+                            <span class="text-indigo-500 font-medium hidden sm:inline">💡 在英文單字上按「右鍵」可加入單字錯題本</span>
+                            <span id="quiz-q-wordcount">句長：18 字</span>
+                        </div>
+                    </div>
+                    <p id="quiz-question-text" class="text-lg sm:text-xl font-medium text-slate-900 leading-relaxed tracking-wide">
+                        Loading question...
+                    </p>
+                </div>
+
+                <div id="quiz-options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2"></div>
+
+                <div id="quiz-explanation-box" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3 fade-in">
+                    <div class="flex items-center justify-between">
+                        <span id="quiz-feedback-badge" class="px-3 py-1 rounded-full text-xs font-bold">
+                            答對了！
+                        </span>
+                        <span class="text-xs text-slate-500">本題已自動記錄</span>
+                    </div>
+                    <p id="quiz-translation" class="text-sm text-slate-700 font-medium border-b border-slate-200 pb-2.5">
+                        中文翻譯...
+                    </p>
+                    <div id="quiz-options-breakdown" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600"></div>
+                    <p id="quiz-rationale" class="text-xs text-slate-600 bg-white p-3 rounded-lg border border-slate-200 leading-relaxed">
+                        解析說明...
+                    </p>
+                </div>
+
+                <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+                    <button id="btn-prev-q" onclick="prevQuestion()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium transition disabled:opacity-40">
+                        ← 上一題
+                    </button>
+                    <button id="btn-next-q" onclick="nextQuestion()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-md shadow-indigo-100 transition">
+                        下一題 →
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 4. 測驗結算與本次錯題區 ================= -->
+        <section id="view-result" class="hidden fade-in space-y-6">
+            <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-sm text-center space-y-4">
+                <span class="inline-block px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-bold rounded-full">
+                    測驗完成並已儲存紀錄
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">
+                    本次得分：<span id="result-score" class="text-indigo-600">80</span> 分
+                </h2>
+                <p id="result-summary-text" class="text-sm text-slate-600">
+                    答對 8 題，答錯 2 題
+                </p>
+
+                <div id="result-level-stats" class="flex flex-wrap justify-center gap-2 pt-2"></div>
+
+                <div class="flex flex-wrap justify-center gap-3 pt-4">
+                    <button onclick="startQuiz()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow transition">
+                        再測驗一回 (全新題目)
+                    </button>
+                    <button onclick="switchView('mistake-book')" class="px-5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-bold rounded-xl transition">
+                        前往錯題本複習
+                    </button>
+                    <button onclick="switchView('home')" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition">
+                        調整難度設定
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <h3 class="text-lg font-bold text-slate-800 px-1">本次試題完整解析與錯題檢視</h3>
+                <div id="result-questions-list" class="space-y-4"></div>
+            </div>
+        </section>
+
+        <!-- ================= 5. 專屬錯題本畫面 ================= -->
+        <section id="view-mistake-book" class="hidden fade-in space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900 flex items-center space-x-2">
+                            <span>我的專屬學測錯題本</span>
+                            <span id="mistake-total-count" class="text-sm bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-full">0 題</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-1">自動收錄測驗答錯的題目，也支援在任何英文單字上按「右鍵」收藏至單字錯題本。</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="openAccountModal()" class="px-3 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold flex items-center space-x-1.5 transition">
+                            <span>☁️</span>
+                            <span id="mistake-account-badge">雲端帳號同步中</span>
+                        </button>
+                        <div id="mistake-filter-wrapper" class="flex items-center space-x-2">
+                            <select id="mistake-filter-level" onchange="renderMistakeBook()" class="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 outline-none">
+                                <option value="ALL">全部難度 (L1–L6)</option>
+                                <option value="1">Level 1</option>
+                                <option value="2">Level 2</option>
+                                <option value="3">Level 3</option>
+                                <option value="4">Level 4</option>
+                                <option value="5">Level 5</option>
+                                <option value="6">Level 6</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 錯題本分頁切換 -->
+                <div class="flex items-center space-x-2 pt-2 border-t border-slate-100">
+                    <button id="tab-mistake-questions" onclick="switchMistakeTab('questions')" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition flex items-center space-x-1.5">
+                        <span>📖 題目錯題本</span>
+                        <span id="tab-count-questions" class="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[11px]">0</span>
+                    </button>
+                    <button id="tab-mistake-words" onclick="switchMistakeTab('words')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition flex items-center space-x-1.5">
+                        <span>📌 單字錯題本</span>
+                        <span id="tab-count-words" class="px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px]">0</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 題目錯題列表 -->
+            <div id="mistake-list-container" class="space-y-4"></div>
+
+            <!-- 右鍵收藏單字錯題列表 -->
+            <div id="saved-words-container" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- ================= 6. 歷史測驗紀錄畫面 ================= -->
+        <section id="view-history" class="hidden fade-in space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">歷史測驗紀錄</h2>
+                    <p class="text-xs text-slate-500 mt-1">查看歷次測驗分數變化、難度設定並重溫完整試題解析。</p>
+                </div>
+                <button onclick="clearAllHistory()" class="px-3.5 py-2 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium transition self-start sm:self-auto">
+                    清除所有紀錄
+                </button>
+            </div>
+
+            <div id="history-list-container" class="space-y-4"></div>
+        </section>
+
+    </main>
+
+    <!-- 歷史測驗詳情彈窗 -->
+    <div id="history-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden fade-in">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 id="modal-title" class="font-bold text-lg text-slate-900">測驗詳情回顧</h3>
+                    <p id="modal-subtitle" class="text-xs text-slate-500">2026/01/01</p>
+                </div>
+                <button onclick="closeHistoryModal()" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center font-bold">
+                    ✕
+                </button>
+            </div>
+            <div id="modal-body" class="p-6 overflow-y-auto space-y-4"></div>
+        </div>
+    </div>
+
+    <!-- Gemini API Key 設定彈窗 -->
+    <div id="apikey-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden fade-in">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-base text-slate-900 flex items-center space-x-2">
+                    <span>🔑</span>
+                    <span>設定 Google Gemini API Key</span>
+                </h3>
+                <button onclick="closeApiKeyModal()" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center font-bold">
+                    ✕
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    本系統採用純前端架構，若您將網頁部署至 GitHub Pages、Vercel 等外部公開空間，請填入您自己的免費 Google Gemini API Key 即可隨時 AI 出題：
+                </p>
+                <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-900 space-y-1">
+                    <p class="font-bold">如何免費取得 API Key？</p>
+                    <p>1. 前往 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="underline font-bold text-indigo-700">Google AI Studio (aistudio.google.com)</a> 登入 Google 帳號。</p>
+                    <p>2. 點擊「Create API key」並複製 <code class="bg-white px-1 rounded">AIza...</code> 開頭的金鑰貼於下方。</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">您的 Gemini API Key</label>
+                    <input type="password" id="input-gemini-apikey" placeholder="AIzaSy..." class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    <p class="text-[11px] text-slate-400 mt-1.5">🔒 金鑰僅會安全保存於您目前登入帳號的雲端設定中，不會外洩給第三方。</p>
+                </div>
+                <div class="flex items-center justify-between pt-2">
+                    <button type="button" onclick="clearApiKey()" class="text-xs text-rose-600 hover:underline font-medium">
+                        清除已存金鑰
+                    </button>
+                    <div class="flex space-x-2">
+                        <button type="button" onclick="closeApiKeyModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-medium hover:bg-slate-50">
+                            取消
+                        </button>
+                        <button type="button" onclick="saveApiKey()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow">
+                            儲存並啟用 AI
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 帳號與雲端錯題本同步彈窗 -->
+    <div id="account-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden fade-in">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-base text-slate-900 flex items-center space-x-2">
+                    <span>☁️</span>
+                    <span>同一個帳號・同一個錯題本</span>
+                </h3>
+                <button onclick="closeAccountModal()" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center font-bold">
+                    ✕
+                </button>
+            </div>
+            <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                <!-- 目前帳號資訊卡 -->
+                <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-indigo-900">目前同步中的帳號</span>
+                        <span id="modal-account-type-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                            雲端已連線
+                        </span>
+                    </div>
+                    <p id="modal-account-name" class="text-sm font-extrabold text-slate-900">預設雲端帳號</p>
+                    <div class="flex items-center justify-between gap-2 bg-white border border-indigo-100 rounded-lg px-3 py-1.5">
+                        <span id="modal-account-uid" class="text-[11px] font-mono text-slate-500 truncate">讀取中...</span>
+                        <button type="button" onclick="copyAccountUid()" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 whitespace-nowrap">
+                            複製帳號 ID
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 方式一：Google 帳號登入同步 -->
+                <div class="space-y-2.5 border-b border-slate-100 pb-5">
+                    <h4 class="text-xs font-bold text-slate-800 flex items-center space-x-1.5">
+                        <span>1️⃣</span>
+                        <span>使用 Google 帳號跨裝置同步（推薦）</span>
+                    </h4>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        在不同電腦、手機或瀏覽器登入同一個 Google 帳號，系統會自動載入同一份「題目錯題本」、「單字錯題本」與「測驗紀錄」。
+                    </p>
+                    <div id="google-auth-actions" class="pt-1 flex flex-wrap gap-2">
+                        <button type="button" onclick="signInWithGoogleAccount()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition flex items-center space-x-2">
+                            <span>🔐</span>
+                            <span>登入 / 綁定 Google 帳號</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 方式二：自訂帳號同步代碼 -->
+                <div class="space-y-2.5">
+                    <h4 class="text-xs font-bold text-slate-800 flex items-center space-x-1.5">
+                        <span>2️⃣</span>
+                        <span>使用自訂帳號同步代碼（免彈窗跨裝置共用）</span>
+                    </h4>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        若您在內嵌視窗無法開啟 Google 登入視窗，只要在兩台裝置輸入<strong>相同的自訂帳號代碼</strong>（例如：<code class="bg-slate-100 px-1 rounded">gsat_alex_2026</code>），即可即時共用同一個錯題本！
+                    </p>
+                    <div class="flex items-center gap-2 pt-1">
+                        <input type="text" id="input-sync-account-code" placeholder="輸入專屬同步代碼 (至少 4 字元)" class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        <button type="button" onclick="applyCustomSyncCode()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition whitespace-nowrap">
+                            套用同步
+                        </button>
+                    </div>
+                    <div id="reset-sync-code-wrapper" class="hidden pt-1">
+                        <button type="button" onclick="resetToPrimaryAccount()" class="text-xs text-indigo-600 hover:underline font-medium">
+                            ↩ 切回個人登入主帳號
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            signInAnonymously,
+            signInWithCustomToken,
+            GoogleAuthProvider,
+            signInWithPopup,
+            linkWithPopup,
+            signInWithCredential,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            setDoc,
+            addDoc,
+            updateDoc,
+            deleteDoc,
+            onSnapshot,
+            collection
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==================== Firebase 與帳號雲端同步狀態 ====================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-gsat-app';
+        let app = null;
+        let auth = null;
+        let db = null;
+        let currentUser = null;
+        let customSyncCode = ''; // 若有設定自訂同步代碼，跨裝置共用同一份錯題本
+
+        // 記憶體內即時同步資料（取代本機 localStorage，確保跨裝置一致性）
+        let mistakesData = [];
+        let savedWordsData = [];
+        let historyData = [];
+        let userGeminiApiKey = '';
+
+        let unsubscribeMistakes = null;
+        let unsubscribeWords = null;
+        let unsubscribeHistory = null;
+        let unsubscribeSettings = null;
+
+        let currentQuiz = [];
+        let userAnswers = [];
+        let currentQuestionIndex = 0;
+        let quizConfig = { startLevel: 1, endLevel: 6 };
+        let activeMistakeTab = 'questions';
+        let contextMenuTarget = null;
+
+        const DIVERSE_TOPICS = [
+            "環境保護與氣候變遷", "科技創新與人工智慧", "職場文化與經濟趨勢",
+            "心理健康與人際關係", "歷史文化與考古發現", "醫學突破與飲食營養",
+            "旅遊探險與跨文化體驗", "藝術創作與音樂表演", "教育學習與校園生活",
+            "社會議題與志工服務", "太空探索與天文科學", "運動競技與團隊合作",
+            "消費習慣與理財規劃", "法律正義與公共政策", "建築設計與城市發展"
+        ];
+
+        window.onload = async function () {
+            updateLevelCurvePreview();
+            updateMistakeBadge();
+            checkApiKeyStatus();
+            initWordRightClickMenu();
+            await initCloudAccountSync();
+        };
+
+        // ==================== 帳號認證與 Firestore 即時資料同步 ====================
+        async function initCloudAccountSync() {
+            try {
+                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                    updateAccountUI();
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // 遵守 RULE 3：優先使用環境提供的 Custom Token 登入，否則匿名登入
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else if (!auth.currentUser) {
+                    await signInAnonymously(auth);
+                }
+
+                currentUser = auth.currentUser;
+                updateAccountUI();
+                attachFirestoreListeners();
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user && (!currentUser || currentUser.uid !== user.uid || currentUser.isAnonymous !== user.isAnonymous)) {
+                        currentUser = user;
+                        updateAccountUI();
+                        attachFirestoreListeners();
+                    }
+                });
+            } catch (err) {
+                console.error('雲端帳號初始化提示:', err);
+                updateAccountUI();
+            }
+        }
+
+        function getActiveCollections() {
+            if (!db || !currentUser) return null;
+
+            // 若使用者手動設定了「跨裝置同步代碼」，則使用 public/data 下的專屬同步集合並以 syncCode 區隔
+            if (customSyncCode) {
+                return {
+                    mode: 'sync_code',
+                    mistakesCol: collection(db, 'artifacts', appId, 'public', 'data', 'gsat_shared_mistakes'),
+                    wordsCol: collection(db, 'artifacts', appId, 'public', 'data', 'gsat_shared_words'),
+                    historyCol: collection(db, 'artifacts', appId, 'public', 'data', 'gsat_shared_history'),
+                    settingsDoc: doc(db, 'artifacts', appId, 'users', currentUser.uid, 'settings', 'preferences')
+                };
+            }
+
+            // 預設使用 RULE 1 規範的帳號專屬路徑：/artifacts/{appId}/users/{userId}/{collectionName}
+            return {
+                mode: 'user_account',
+                mistakesCol: collection(db, 'artifacts', appId, 'users', currentUser.uid, 'mistakes'),
+                wordsCol: collection(db, 'artifacts', appId, 'users', currentUser.uid, 'saved_words'),
+                historyCol: collection(db, 'artifacts', appId, 'users', currentUser.uid, 'history'),
+                settingsDoc: doc(db, 'artifacts', appId, 'users', currentUser.uid, 'settings', 'preferences')
+            };
+        }
+
+        function detachFirestoreListeners() {
+            if (unsubscribeMistakes) { unsubscribeMistakes(); unsubscribeMistakes = null; }
+            if (unsubscribeWords) { unsubscribeWords(); unsubscribeWords = null; }
+            if (unsubscribeHistory) { unsubscribeHistory(); unsubscribeHistory = null; }
+            if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
+        }
+
+        function attachFirestoreListeners() {
+            if (!db || !currentUser) return;
+            detachFirestoreListeners();
+
+            const cols = getActiveCollections();
+            if (!cols) return;
+
+            // 1. 即時監聽「題目錯題本」（遵守 RULE 2：不使用複雜查詢，於前端記憶體過濾與排序）
+            unsubscribeMistakes = onSnapshot(cols.mistakesCol, (snapshot) => {
+                const list = [];
+                snapshot.forEach(docSnap => {
+                    const data = docSnap.data();
+                    if (cols.mode === 'sync_code' && data.syncCode !== customSyncCode) return;
+                    list.push({ ...data, firestoreId: docSnap.id });
+                });
+                list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                mistakesData = list;
+                updateMistakeBadge();
+                if (!document.getElementById('view-mistake-book').classList.contains('hidden')) {
+                    renderMistakeBook();
+                }
+            }, (error) => {
+                console.error('錯題本同步錯誤:', error);
+            });
+
+            // 2. 即時監聽「單字錯題本」
+            unsubscribeWords = onSnapshot(cols.wordsCol, (snapshot) => {
+                const list = [];
+                snapshot.forEach(docSnap => {
+                    const data = docSnap.data();
+                    if (cols.mode === 'sync_code' && data.syncCode !== customSyncCode) return;
+                    list.push({ ...data, firestoreId: docSnap.id });
+                });
+                list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                savedWordsData = list;
+                updateMistakeBadge();
+                if (!document.getElementById('view-mistake-book').classList.contains('hidden')) {
+                    renderMistakeBook();
+                }
+            }, (error) => {
+                console.error('單字錯題本同步錯誤:', error);
+            });
+
+            // 3. 即時監聽「歷史測驗紀錄」
+            unsubscribeHistory = onSnapshot(cols.historyCol, (snapshot) => {
+                const list = [];
+                snapshot.forEach(docSnap => {
+                    const data = docSnap.data();
+                    if (cols.mode === 'sync_code' && data.syncCode !== customSyncCode) return;
+                    list.push({ ...data, firestoreId: docSnap.id });
+                });
+                list.sort((a, b) => (b.createdAt || b.id || 0) - (a.createdAt || a.id || 0));
+                historyData = list;
+                if (!document.getElementById('view-history').classList.contains('hidden')) {
+                    renderHistory();
+                }
+            }, (error) => {
+                console.error('測驗紀錄同步錯誤:', error);
+            });
+
+            // 4. 即時監聽「個人帳號設定（如 API Key）」
+            unsubscribeSettings = onSnapshot(cols.settingsDoc, (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    userGeminiApiKey = (data.geminiApiKey || '').trim();
+                } else {
+                    userGeminiApiKey = '';
+                }
+                checkApiKeyStatus();
+            }, (error) => {
+                console.error('帳號設定同步錯誤:', error);
+            });
+        }
+
+        function updateAccountUI() {
+            const dot = document.getElementById('account-status-dot');
+            const label = document.getElementById('account-status-label');
+            const mistakeBadge = document.getElementById('mistake-account-badge');
+            const modalBadge = document.getElementById('modal-account-type-badge');
+            const modalName = document.getElementById('modal-account-name');
+            const modalUid = document.getElementById('modal-account-uid');
+            const googleActions = document.getElementById('google-auth-actions');
+            const resetSyncWrapper = document.getElementById('reset-sync-code-wrapper');
+
+            if (!currentUser) {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                if (label) label.textContent = '單機模式';
+                if (mistakeBadge) mistakeBadge.textContent = '本機暫存模式';
+                if (modalName) modalName.textContent = '目前未連線雲端資料庫';
+                if (modalUid) modalUid.textContent = '離線狀態';
+                return;
+            }
+
+            const googleProvider = currentUser.providerData?.find(p => p.providerId === 'google.com');
+            const isGoogle = Boolean(googleProvider);
+
+            if (customSyncCode) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                label.textContent = `代碼：${customSyncCode}`;
+                mistakeBadge.textContent = `同步代碼：${customSyncCode}`;
+                modalBadge.textContent = '自訂代碼跨裝置同步中';
+                modalName.textContent = `同步帳號代碼：${customSyncCode}`;
+                modalUid.textContent = `基底帳號 ID：${currentUser.uid}`;
+                resetSyncWrapper.classList.remove('hidden');
+            } else if (isGoogle) {
+                const displayName = googleProvider.displayName || googleProvider.email || 'Google 帳號';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                label.textContent = displayName;
+                mistakeBadge.textContent = `Google 帳號：${displayName}`;
+                modalBadge.textContent = 'Google 帳號雲端同步中';
+                modalName.textContent = `${displayName}${googleProvider.email ? ` (${googleProvider.email})` : ''}`;
+                modalUid.textContent = currentUser.uid;
+                resetSyncWrapper.classList.add('hidden');
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                label.textContent = '雲端已同步';
+                mistakeBadge.textContent = '個人雲端帳號同步中';
+                modalBadge.textContent = '個人雲端帳號已連線';
+                modalName.textContent = '預設專屬雲端帳號（可綁定 Google 或同步代碼）';
+                modalUid.textContent = currentUser.uid;
+                resetSyncWrapper.classList.add('hidden');
+            }
+
+            if (googleActions) {
+                if (isGoogle) {
+                    googleActions.innerHTML = `
+                        <button type="button" onclick="signInWithGoogleAccount()" class="px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition">
+                            🔄 切換其他 Google 帳號
+                        </button>
+                        <button type="button" onclick="signOutGoogleAccount()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 text-xs font-medium transition">
+                            登出 Google 帳號
+                        </button>
+                    `;
+                } else {
+                    googleActions.innerHTML = `
+                        <button type="button" onclick="signInWithGoogleAccount()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition flex items-center space-x-2">
+                            <span>🔐</span>
+                            <span>登入 / 綁定 Google 帳號</span>
+                        </button>
+                    `;
+                }
+            }
+        }
+
+        function openAccountModal() {
+            updateAccountUI();
+            document.getElementById('input-sync-account-code').value = customSyncCode;
+            document.getElementById('account-modal').classList.remove('hidden');
+        }
+
+        function closeAccountModal() {
+            document.getElementById('account-modal').classList.add('hidden');
+        }
+
+        async function signInWithGoogleAccount() {
+            if (!auth) {
+                showToast('目前環境尚未啟用雲端驗證服務。', 'warning');
+                return;
+            }
+            const provider = new GoogleAuthProvider();
+            try {
+                if (auth.currentUser && auth.currentUser.isAnonymous) {
+                    // 若目前為匿名帳號，嘗試直接綁定至 Google 帳號以保留現有錯題本
+                    await linkWithPopup(auth.currentUser, provider);
+                } else {
+                    await signInWithPopup(auth, provider);
+                }
+                customSyncCode = '';
+                currentUser = auth.currentUser;
+                updateAccountUI();
+                attachFirestoreListeners();
+                showToast('已成功登入 Google 帳號，錯題本已同步！', 'success');
+            } catch (err) {
+                if (err.code === 'auth/credential-already-in-use') {
+                    // 該 Google 帳號已存在於雲端，直接登入該帳號並載入其原有錯題本
+                    try {
+                        const credential = GoogleAuthProvider.credentialFromError(err);
+                        if (credential) {
+                            await signInWithCredential(auth, credential);
+                            customSyncCode = '';
+                            currentUser = auth.currentUser;
+                            updateAccountUI();
+                            attachFirestoreListeners();
+                            showToast('歡迎回來！已載入此 Google 帳號原有的錯題本。', 'success');
+                            return;
+                        }
+                    } catch (credErr) {
+                        showToast('切換帳號時發生錯誤，請改用下方的「自訂帳號同步代碼」。', 'warning');
+                    }
+                } else if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment' || err.code === 'auth/unauthorized-domain') {
+                    showToast('目前瀏覽環境不支援彈出視窗登入，請直接使用下方「2️⃣ 自訂帳號同步代碼」跨裝置同步！', 'warning');
+                } else if (err.code !== 'auth/popup-closed-by-user') {
+                    showToast(`Google 登入未完成，您也可使用下方自訂同步代碼共用錯題本。`, 'warning');
+                }
+            }
+        }
+
+        async function signOutGoogleAccount() {
+            if (!auth) return;
+            try {
+                await signOut(auth);
+                await signInAnonymously(auth);
+                customSyncCode = '';
+                currentUser = auth.currentUser;
+                updateAccountUI();
+                attachFirestoreListeners();
+                showToast('已登出 Google 帳號並切回獨立雲端空間。', 'info');
+            } catch (err) {
+                showToast('登出失敗，請稍後再試。', 'error');
+            }
+        }
+
+        function applyCustomSyncCode() {
+            const code = document.getElementById('input-sync-account-code').value.trim();
+            if (code.length < 4) {
+                showToast('請輸入至少 4 個字元的同步帳號代碼！', 'warning');
+                return;
+            }
+            customSyncCode = code;
+            updateAccountUI();
+            attachFirestoreListeners();
+            closeAccountModal();
+            showToast(`已切換至同步帳號「${code}」，任何輸入相同代碼的裝置將即時共用此錯題本！`, 'success');
+        }
+
+        function resetToPrimaryAccount() {
+            customSyncCode = '';
+            document.getElementById('input-sync-account-code').value = '';
+            updateAccountUI();
+            attachFirestoreListeners();
+            showToast('已切回個人登入主帳號的專屬錯題本。', 'info');
+        }
+
+        function copyAccountUid() {
+            const textToCopy = customSyncCode || (currentUser ? currentUser.uid : '');
+            if (!textToCopy) return;
+            const tempInput = document.createElement('input');
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('已複製帳號識別碼！', 'success');
+        }
+
+        // ==================== 右鍵單字加入單字錯題本 ====================
+        function initWordRightClickMenu() {
+            document.addEventListener('contextmenu', handleGlobalContextMenu);
+            document.addEventListener('click', (e) => {
+                const menu = document.getElementById('word-context-menu');
+                if (menu && !menu.contains(e.target)) {
+                    hideWordContextMenu();
+                }
+            });
+            document.addEventListener('scroll', hideWordContextMenu, true);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') hideWordContextMenu();
+            });
+        }
+
+        function getEnglishWordAtPoint(x, y) {
+            const selection = window.getSelection();
+            const selectedText = selection ? selection.toString().trim() : '';
+            if (selectedText && /^[a-zA-Z][a-zA-Z\s'-]{0,38}[a-zA-Z]$/.test(selectedText)) {
+                return selectedText;
+            }
+
+            let textNode = null;
+            let offset = 0;
+
+            if (document.caretRangeFromPoint) {
+                const range = document.caretRangeFromPoint(x, y);
+                if (range && range.startContainer.nodeType === Node.TEXT_NODE) {
+                    textNode = range.startContainer;
+                    offset = range.startOffset;
+                }
+            } else if (document.caretPositionFromPoint) {
+                const pos = document.caretPositionFromPoint(x, y);
+                if (pos && pos.offsetNode && pos.offsetNode.nodeType === Node.TEXT_NODE) {
+                    textNode = pos.offsetNode;
+                    offset = pos.offset;
+                }
+            }
+
+            if (!textNode) return null;
+            const text = textNode.textContent || '';
+            if (!text || offset > text.length) return null;
+
+            const isWordChar = (ch) => /[a-zA-Z'-]/.test(ch);
+            let start = offset;
+            let end = offset;
+
+            if (start > 0 && !isWordChar(text[start]) && isWordChar(text[start - 1])) {
+                start--;
+                end = start;
+            }
+            if (!isWordChar(text[start])) return null;
+
+            while (start > 0 && isWordChar(text[start - 1])) start--;
+            while (end < text.length && isWordChar(text[end])) end++;
+
+            const rawWord = text.slice(start, end).replace(/^['-]+|['-]+$/g, '');
+            if (rawWord.length < 2 || !/[a-zA-Z]{2,}/.test(rawWord)) return null;
+            return rawWord;
+        }
+
+        function findKnownMeaningForWord(word) {
+            const lower = word.toLowerCase();
+            for (const q of currentQuiz) {
+                const idx = q.options.findIndex(opt => opt.toLowerCase() === lower);
+                if (idx !== -1 && q.optionMeanings && q.optionMeanings[idx]) {
+                    const optLvl = (Array.isArray(q.optionLevels) && q.optionLevels[idx]) ? q.optionLevels[idx] : q.level;
+                    return {
+                        meaning: q.optionMeanings[idx],
+                        context: q.sentence.replace(/_{2,}/g, q.options[q.correctIndex]),
+                        level: optLvl || null
+                    };
+                }
+            }
+            for (const m of mistakesData) {
+                const idx = (m.options || []).findIndex(opt => opt.toLowerCase() === lower);
+                if (idx !== -1 && m.optionMeanings && m.optionMeanings[idx]) {
+                    const optLvl = (Array.isArray(m.optionLevels) && m.optionLevels[idx]) ? m.optionLevels[idx] : m.level;
+                    return {
+                        meaning: m.optionMeanings[idx],
+                        context: m.sentence.replace(/_{2,}/g, m.options[m.correctIndex]),
+                        level: optLvl || null
+                    };
+                }
+            }
+            return { meaning: '', context: '', level: null };
+        }
+
+        function handleGlobalContextMenu(e) {
+            if (e.target.closest('input, textarea, select')) return;
+
+            const word = getEnglishWordAtPoint(e.clientX, e.clientY);
+            if (!word) {
+                hideWordContextMenu();
+                return;
+            }
+
+            e.preventDefault();
+
+            let contextSentence = '';
+            const pEl = e.target.closest('p');
+            if (pEl && /[a-zA-Z]{3,}/.test(pEl.textContent) && pEl.textContent.length < 300) {
+                contextSentence = pEl.textContent.trim();
+            } else if (currentQuiz[currentQuestionIndex]) {
+                const q = currentQuiz[currentQuestionIndex];
+                contextSentence = q.sentence;
+            }
+
+            contextMenuTarget = { word, context: contextSentence };
+
+            const menu = document.getElementById('word-context-menu');
+            document.getElementById('ctx-word-preview').textContent = word;
+            menu.classList.remove('hidden');
+
+            const menuWidth = menu.offsetWidth || 220;
+            const menuHeight = menu.offsetHeight || 110;
+            const posX = Math.min(e.clientX, window.innerWidth - menuWidth - 12);
+            const posY = Math.min(e.clientY, window.innerHeight - menuHeight - 12);
+
+            menu.style.left = `${Math.max(8, posX)}px`;
+            menu.style.top = `${Math.max(8, posY)}px`;
+        }
+
+        function hideWordContextMenu() {
+            const menu = document.getElementById('word-context-menu');
+            if (menu) menu.classList.add('hidden');
+        }
+
+        function speakWord(word) {
+            if (!word || !('speechSynthesis' in window)) {
+                showToast('您的瀏覽器不支援語音朗讀功能。', 'warning');
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(word);
+            utter.lang = 'en-US';
+            utter.rate = 0.92;
+            window.speechSynthesis.speak(utter);
+        }
+
+        function speakContextMenuWord() {
+            if (contextMenuTarget && contextMenuTarget.word) {
+                speakWord(contextMenuTarget.word);
+            }
+            hideWordContextMenu();
+        }
+
+        async function addWordFromContextMenu() {
+            if (!contextMenuTarget || !contextMenuTarget.word) return;
+            const { word, context } = contextMenuTarget;
+            hideWordContextMenu();
+
+            const alreadyExists = savedWordsData.some(item => item.word.toLowerCase() === word.toLowerCase());
+            if (alreadyExists) {
+                showToast(`「${word}」已經在目前帳號的單字錯題本中囉！`, 'info');
+                return;
+            }
+
+            const known = findKnownMeaningForWord(word);
+            const wordId = `w_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+            const newEntry = {
+                id: wordId,
+                word: word,
+                level: known.level || null,
+                meaning: known.meaning || '⏳ AI 查詢字義與級數中...',
+                context: known.context || context || '',
+                date: new Date().toLocaleString('zh-TW', { hour12: false }),
+                createdAt: Date.now(),
+                ...(customSyncCode ? { syncCode: customSyncCode } : {})
+            };
+
+            const cols = getActiveCollections();
+            if (cols && currentUser) {
+                try {
+                    const docRef = await addDoc(cols.wordsCol, newEntry);
+                    newEntry.firestoreId = docRef.id;
+                } catch (err) {
+                    console.error('寫入單字錯題本失敗:', err);
+                }
+            } else {
+                savedWordsData.unshift(newEntry);
+                updateMistakeBadge();
+                if (!document.getElementById('view-mistake-book').classList.contains('hidden') && activeMistakeTab === 'words') {
+                    renderSavedWordsBook();
+                }
+            }
+
+            showToast(`已將「${word}」加入單字錯題本並同步至帳號！`, 'success');
+
+            if (!known.meaning || !known.level) {
+                await fetchWordInfoWithAI(wordId, newEntry.firestoreId, word, newEntry.context, known.meaning);
+            }
+        }
+
+        const enrichingWordIds = new Set();
+
+        async function fetchWordInfoWithAI(wordId, firestoreId, word, context, existingMeaning = '') {
+            if (enrichingWordIds.has(wordId)) return;
+            enrichingWordIds.add(wordId);
+
+            try {
+                const userApiKey = getEffectiveApiKey();
+                if (isExternalHosting() && !userApiKey) {
+                    await updateSavedWordInfoInStorage(wordId, {
+                        meaning: existingMeaning || '（請設定 API Key 或點擊編輯字義）',
+                        level: 0
+                    }, firestoreId);
+                    return;
+                }
+
+                const apiKey = userApiKey || "";
+                const modelName = userApiKey ? "gemini-3.5-flash-lite" : "gemini-3-flash-preview";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
+                const prompt = `請依據台灣教育部與大考中心公佈的「高中英文參考詞彙表 Level 1 至 Level 6」標準，判定英文單字「${word}」屬於第幾級單字，並提供最常見的詞性與簡明繁體中文解釋（若有上下文可參考：「${context}」）。
+規則：
+- level 欄位請填寫整數 1 到 6（代表 1級單～6級單）；若超出 6 級詞彙表範圍請填 7。
+- meaning 欄位請填寫簡短一行格式，例如：adj. 顯著的；重大的。`;
+
+                const result = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "OBJECT",
+                                properties: {
+                                    level: { type: "INTEGER", description: "1 到 6 代表大考 1~6 級單字，7 代表 6 級以上進階單字" },
+                                    meaning: { type: "STRING", description: "詞性與繁體中文解釋" }
+                                },
+                                required: ["level", "meaning"]
+                            }
+                        }
+                    })
+                }, 1);
+
+                const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                const parsed = rawJson ? JSON.parse(rawJson) : null;
+                const detectedLevel = (parsed && typeof parsed.level === 'number' && parsed.level >= 1 && parsed.level <= 7) ? parsed.level : 0;
+                const detectedMeaning = existingMeaning || (parsed?.meaning?.trim()) || '（點擊編輯字義）';
+
+                await updateSavedWordInfoInStorage(wordId, {
+                    level: detectedLevel,
+                    meaning: detectedMeaning
+                }, firestoreId);
+            } catch (err) {
+                await updateSavedWordInfoInStorage(wordId, {
+                    level: 0,
+                    meaning: existingMeaning || '（點擊編輯字義）'
+                }, firestoreId);
+            } finally {
+                enrichingWordIds.delete(wordId);
+            }
+        }
+
+        async function updateSavedWordInfoInStorage(wordId, updates, explicitFirestoreId = null) {
+            const target = savedWordsData.find(w => w.id === wordId);
+            const fId = explicitFirestoreId || (target ? target.firestoreId : null);
+
+            const cols = getActiveCollections();
+            if (cols && currentUser && fId) {
+                try {
+                    await updateDoc(doc(cols.wordsCol, fId), updates);
+                    return;
+                } catch (err) {
+                    console.error('更新單字資訊失敗:', err);
+                }
+            }
+
+            if (target) {
+                Object.assign(target, updates);
+                if (!document.getElementById('view-mistake-book').classList.contains('hidden') && activeMistakeTab === 'words') {
+                    renderSavedWordsBook();
+                }
+            }
+        }
+
+        function renderWordLevelBadge(level) {
+            const lvl = Number(level);
+            const badgeStyles = {
+                1: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                2: 'bg-teal-100 text-teal-800 border-teal-200',
+                3: 'bg-sky-100 text-sky-800 border-sky-200',
+                4: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+                5: 'bg-purple-100 text-purple-800 border-purple-200',
+                6: 'bg-rose-100 text-rose-800 border-rose-200',
+                7: 'bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200'
+            };
+
+            if (lvl >= 1 && lvl <= 6) {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${badgeStyles[lvl]}" title="大考中心參考詞彙表 Level ${lvl}">${lvl}級單</span>`;
+            }
+            if (lvl === 7) {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${badgeStyles[7]}" title="超出大考 6 級詞彙表之進階單字">6級以上</span>`;
+            }
+            if (lvl === 0) {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-slate-100 text-slate-500 border-slate-200">未標註級數</span>`;
+            }
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border bg-amber-50 text-amber-700 border-amber-200">級數判定中...</span>`;
+        }
+
+        // ==================== API Key 管理邏輯（雲端帳號同步） ====================
+        function getEffectiveApiKey() {
+            return (userGeminiApiKey || '').trim();
+        }
+
+        function isExternalHosting() {
+            const host = window.location.hostname;
+            return host && !host.includes('usercontent') && !host.includes('localhost') && window.location.protocol.startsWith('http');
+        }
+
+        function checkApiKeyStatus() {
+            const key = getEffectiveApiKey();
+            const label = document.getElementById('apikey-status-label');
+            const banner = document.getElementById('apikey-warning-banner');
+
+            if (key) {
+                label.textContent = '金鑰已就緒';
+                label.classList.add('text-emerald-600', 'font-bold');
+                banner.classList.add('hidden');
+            } else {
+                label.textContent = 'AI 金鑰';
+                label.classList.remove('text-emerald-600', 'font-bold');
+                if (isExternalHosting()) {
+                    banner.classList.remove('hidden');
+                }
+            }
+        }
+
+        function openApiKeyModal() {
+            document.getElementById('input-gemini-apikey').value = getEffectiveApiKey();
+            document.getElementById('apikey-modal').classList.remove('hidden');
+        }
+
+        function closeApiKeyModal() {
+            document.getElementById('apikey-modal').classList.add('hidden');
+        }
+
+        async function saveApiKey() {
+            const inputVal = document.getElementById('input-gemini-apikey').value.trim();
+            if (!inputVal) {
+                showToast('請輸入有效的 Gemini API Key！', 'warning');
+                return;
+            }
+            userGeminiApiKey = inputVal;
+            const cols = getActiveCollections();
+            if (cols && currentUser) {
+                try {
+                    await setDoc(cols.settingsDoc, { geminiApiKey: inputVal }, { merge: true });
+                } catch (err) {
+                    console.error('儲存 API Key 至帳號失敗:', err);
+                }
+            }
+            checkApiKeyStatus();
+            closeApiKeyModal();
+            showToast('Gemini API Key 已儲存至您的帳號！', 'success');
+        }
+
+        async function clearApiKey() {
+            userGeminiApiKey = '';
+            document.getElementById('input-gemini-apikey').value = '';
+            const cols = getActiveCollections();
+            if (cols && currentUser) {
+                try {
+                    await setDoc(cols.settingsDoc, { geminiApiKey: '' }, { merge: true });
+                } catch (err) {
+                    console.error('清除帳號 API Key 失敗:', err);
+                }
+            }
+            checkApiKeyStatus();
+            showToast('已清除儲存的 API Key。', 'info');
+        }
+
+        // ==================== UI 視圖切換 ====================
+        function switchView(viewName) {
+            const views = ['home', 'loading', 'quiz', 'result', 'mistake-book', 'history'];
+            views.forEach(v => {
+                const el = document.getElementById(`view-${v}`);
+                if (el) el.classList.add('hidden');
+            });
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-50', 'text-indigo-700');
+                btn.classList.add('text-slate-600');
+            });
+            const activeNav = document.getElementById(`nav-${viewName}`);
+            if (activeNav) {
+                activeNav.classList.remove('text-slate-600');
+                activeNav.classList.add('bg-indigo-50', 'text-indigo-700');
+            }
+
+            if (viewName === 'mistake-book') renderMistakeBook();
+            if (viewName === 'history') renderHistory();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-800 text-white',
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white'
+            };
+            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center space-x-2 pointer-events-auto fade-in`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ==================== 難度設定與漸進曲線計算 ====================
+        function calculateProgressionLevels(startLvl, endLvl) {
+            const levels = [];
+            for (let i = 0; i < 10; i++) {
+                const val = startLvl + ((endLvl - startLvl) * i) / 9;
+                levels.push(Math.round(val));
+            }
+            return levels;
+        }
+
+        function validateLevels() {
+            const startSelect = document.getElementById('start-level');
+            const endSelect = document.getElementById('end-level');
+            let startLvl = parseInt(startSelect.value, 10);
+            let endLvl = parseInt(endSelect.value, 10);
+
+            if (endLvl < startLvl) {
+                endLvl = startLvl;
+                endSelect.value = endLvl;
+                showToast('目標難度不可低於起始難度，已自動為您對齊！', 'warning');
+            }
+            updateLevelCurvePreview();
+        }
+
+        function applyPreset(startLvl, endLvl) {
+            document.getElementById('start-level').value = startLvl;
+            document.getElementById('end-level').value = endLvl;
+            updateLevelCurvePreview();
+            showToast(`已套用 Level ${startLvl} → Level ${endLvl} 難度配置`, 'info');
+        }
+
+        function updateLevelCurvePreview() {
+            const startLvl = parseInt(document.getElementById('start-level').value, 10);
+            const endLvl = parseInt(document.getElementById('end-level').value, 10);
+            const curve = calculateProgressionLevels(startLvl, endLvl);
+
+            document.getElementById('preset-badge').textContent = `難度配置 (L${startLvl} → L${endLvl})`;
+
+            const levelColors = {
+                1: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                2: 'bg-teal-100 text-teal-800 border-teal-200',
+                3: 'bg-sky-100 text-sky-800 border-sky-200',
+                4: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+                5: 'bg-purple-100 text-purple-800 border-purple-200',
+                6: 'bg-rose-100 text-rose-800 border-rose-200'
+            };
+
+            const container = document.getElementById('level-curve-preview');
+            container.innerHTML = curve.map((lvl, idx) => `
+                <div class="flex flex-col items-center p-2 rounded-lg border ${levelColors[lvl]} text-center">
+                    <span class="text-[10px] opacity-75 font-semibold">Q${idx + 1}</span>
+                    <span class="text-xs font-extrabold mt-0.5">L${lvl}</span>
+                </div>
+            `).join('');
+        }
+
+        // ==================== Gemini AI 出題引擎 ====================
+        async function fetchWithRetry(url, options, maxRetries = 3) {
+            const delays = [1000, 2000, 4000];
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        const errData = await response.json().catch(() => ({}));
+                        const errMsg = errData?.error?.message || `HTTP error! status: ${response.status}`;
+                        throw new Error(errMsg);
+                    }
+                    return await response.json();
+                } catch (err) {
+                    if (attempt === maxRetries) throw err;
+                    await new Promise(res => setTimeout(res, delays[attempt]));
+                }
+            }
+        }
+
+        // ==================== 選項均勻分布與隨機洗牌演算法 ====================
+        function balanceAndShuffleOptions(questions) {
+            // 建立目標答案位置池：10題中 A(0), B(1), C(2), D(3) 各自出現 2~3 次，徹底杜絕全猜 A 高分
+            const basePool = [0, 0, 1, 1, 2, 2, 3, 3];
+            const extraPool = [0, 1, 2, 3].sort(() => Math.random() - 0.5).slice(0, 2);
+            const targetAnswerSlots = [...basePool, ...extraPool].sort(() => Math.random() - 0.5);
+
+            return questions.map((q, qIdx) => {
+                const targetSlot = targetAnswerSlots[qIdx];
+                const srcLevels = (Array.isArray(q.optionLevels) && q.optionLevels.length === 4)
+                    ? q.optionLevels
+                    : [q.level, q.level, q.level, q.level];
+                const correctOpt = q.options[q.correctIndex];
+                const correctMeaning = q.optionMeanings[q.correctIndex] || '';
+                const correctLevel = srcLevels[q.correctIndex] || q.level;
+
+                // 取出其餘 3 個干擾選項並隨機打亂
+                const distractors = [];
+                q.options.forEach((opt, idx) => {
+                    if (idx !== q.correctIndex) {
+                        distractors.push({
+                            word: opt,
+                            meaning: q.optionMeanings[idx] || '',
+                            level: srcLevels[idx] || q.level
+                        });
+                    }
+                });
+                distractors.sort(() => Math.random() - 0.5);
+
+                // 重新組裝 4 個選項，將正解精準放入 targetSlot (A/B/C/D)
+                const newOptions = [];
+                const newMeanings = [];
+                const newLevels = [];
+                let dIdx = 0;
+
+                for (let slot = 0; slot < 4; slot++) {
+                    if (slot === targetSlot) {
+                        newOptions.push(correctOpt);
+                        newMeanings.push(correctMeaning);
+                        newLevels.push(correctLevel);
+                    } else {
+                        newOptions.push(distractors[dIdx].word);
+                        newMeanings.push(distractors[dIdx].meaning);
+                        newLevels.push(distractors[dIdx].level);
+                        dIdx++;
+                    }
+                }
+
+                return {
+                    ...q,
+                    options: newOptions,
+                    optionMeanings: newMeanings,
+                    optionLevels: newLevels,
+                    correctIndex: targetSlot
+                };
+            });
+        }
+
+        async function startQuiz() {
+            const userApiKey = getEffectiveApiKey();
+            // 若在外部公開網站且未填寫 API Key，直接引導開啟設定視窗
+            if (isExternalHosting() && !userApiKey) {
+                showToast('請先設定您的 Gemini API Key 以啟用 AI 出題！', 'warning');
+                openApiKeyModal();
+                return;
+            }
+
+            const startLvl = parseInt(document.getElementById('start-level').value, 10);
+            const endLvl = parseInt(document.getElementById('end-level').value, 10);
+            quizConfig = { startLevel: startLvl, endLevel: endLvl };
+            const targetLevels = calculateProgressionLevels(startLvl, endLvl);
+
+            const shuffledTopics = [...DIVERSE_TOPICS].sort(() => Math.random() - 0.5).slice(0, 10);
+
+            switchView('loading');
+            const progressBar = document.getElementById('loading-progress-bar');
+            const statusText = document.getElementById('loading-status-text');
+            progressBar.style.width = '30%';
+            statusText.textContent = `正在依據大考中心詞彙表生成 Level ${startLvl} 至 Level ${endLvl} 題組...`;
+
+            const progressTimer = setInterval(() => {
+                const currentWidth = parseInt(progressBar.style.width, 10);
+                if (currentWidth < 88) {
+                    progressBar.style.width = `${currentWidth + 7}%`;
+                }
+            }, 600);
+
+            const systemPrompt = `你是一位資深的台灣大學入學考試中心（大考中心）學測英文科命題教授。
+你的任務是設計 10 道極度擬真的「學測英文前十題單字選擇題」。
+請嚴格遵守以下命題規範：
+1. 難度分級：嚴格依據台灣教育部與大考中心公佈的「高中英文參考詞彙表 Level 1 至 Level 6」分級標準。每題指定的 targetLevel 必須準確反映該等級的單字難度。
+2. 句長限制：每題的英文題幹（包含空格 _____）字數必須嚴格控制在 10 到 30 個英文單字之間，語意完整、自然道地，符合學測單句釋義題的風格。
+3. 題型與結構多樣性（非常重要）：10 題的句型結構必須每題都長得不一樣！請交替使用分詞構句、關係子句、讓步子句、倒裝句、假設語氣、結果子句（so...that / such...that）、因果轉折、介系詞片語開頭等不同文法結構，且 10 題的語境主題必須完全不同。
+4. 選項設計規範：
+   - 每題提供 4 個選項（A, B, C, D）。
+   - 4 個選項必須「詞性完全一致」（例如全為過去分詞、全為副詞、全為複數名詞、全為原形動詞），且字數長度相近。
+   - 只有 1 個選項放入空格後語意完全合理且符合上下文線索；其餘 3 個干擾選項必須文法正確但語意不合，不可有模稜兩可的爭議。
+5. 詳細中文解析：提供整句流暢的繁體中文翻譯、每個選項的詞性與繁體中文核心字義，以及清楚說明為何正解符合語境的解析。`;
+
+            const levelPlanText = targetLevels.map((lvl, idx) =>
+                `第 ${idx + 1} 題：難度必須為 Level ${lvl}，情境主題為「${shuffledTopics[idx]}」`
+            ).join('\n');
+
+            const userQuery = `請生成 10 道全新的學測英文單字題，嚴格遵循以下每題的指定難度與不同情境主題（隨機種子：${Date.now()}）：\n${levelPlanText}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        description: "10道學測英文單字題",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                questionNumber: { type: "INTEGER" },
+                                level: { type: "INTEGER", description: "1 到 6 的整數" },
+                                topic: { type: "STRING", description: "本題情境主題" },
+                                partOfSpeech: { type: "STRING", description: "選項詞性，例如：形容詞 (adj.)、動詞 (v.)、名詞 (n.)、副詞 (adv.)" },
+                                sentence: { type: "STRING", description: "10-30字的英文句子，使用 _____ 代表單字空格" },
+                                options: {
+                                    type: "ARRAY",
+                                    items: { type: "STRING" },
+                                    description: "4個英文單字選項"
+                                },
+                                optionMeanings: {
+                                    type: "ARRAY",
+                                    items: { type: "STRING" },
+                                    description: "對應4個選項的繁體中文詞性與解釋，例如：adj. 顯著的"
+                                },
+                                optionLevels: {
+                                    type: "ARRAY",
+                                    items: { type: "INTEGER" },
+                                    description: "對應4個選項在大考詞彙表中的單字級數 (1 到 6 的整數)"
+                                },
+                                correctIndex: { type: "INTEGER", description: "正確答案的陣列索引 (0, 1, 2, 或 3)" },
+                                translation: { type: "STRING", description: "完整句子的繁體中文翻譯" },
+                                explanation: { type: "STRING", description: "繁體中文解題關鍵與上下文線索說明" }
+                            },
+                            required: [
+                                "questionNumber", "level", "topic", "partOfSpeech",
+                                "sentence", "options", "optionMeanings", "optionLevels", "correctIndex",
+                                "translation", "explanation"
+                            ]
+                        }
+                    }
+                }
+            };
+
+            try {
+                // 若使用者有在設定視窗儲存自己的 API Key 則優先使用；否則使用環境預設金鑰
+                const apiKey = userApiKey || "";
+                // 依據 Google 最新 API 規範：新用戶使用 gemini-3.5-flash-lite，預覽環境使用 gemini-3-flash-preview
+                const modelName = userApiKey ? "gemini-3.5-flash-lite" : "gemini-3-flash-preview";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
+                const result = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                clearInterval(progressTimer);
+                progressBar.style.width = '100%';
+
+                const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!rawText) throw new Error("AI 回傳格式異常");
+
+                const questions = JSON.parse(rawText);
+                if (!Array.isArray(questions) || questions.length < 10) {
+                    throw new Error("題目數量不足 10 題");
+                }
+
+                // 強制執行選項均勻洗牌，確保 A/B/C/D 正解比例平均 (每項 2~3 題)
+                currentQuiz = balanceAndShuffleOptions(questions.slice(0, 10));
+                userAnswers = new Array(10).fill(null);
+                currentQuestionIndex = 0;
+
+                setTimeout(() => {
+                    switchView('quiz');
+                    renderCurrentQuestion();
+                }, 300);
+
+            } catch (error) {
+                clearInterval(progressTimer);
+                switchView('home');
+                if (error.message && (error.message.includes('API key') || error.message.includes('400') || error.message.includes('403'))) {
+                    showToast('API Key 無效或尚未設定，請檢查您的 Gemini API Key！', 'error');
+                    openApiKeyModal();
+                } else {
+                    showToast(`AI 生成題目失敗：${error.message || '請稍後再試'}`, 'error');
+                }
+            }
+        }
+
+        // ==================== 測驗作答互動邏輯 ====================
+        function renderCurrentQuestion() {
+            const q = currentQuiz[currentQuestionIndex];
+            const selectedIdx = userAnswers[currentQuestionIndex];
+            const isAnswered = selectedIdx !== null;
+
+            document.getElementById('quiz-q-number').textContent = `${currentQuestionIndex + 1} / 10`;
+            document.getElementById('quiz-q-level').textContent = `Level ${q.level}`;
+            document.getElementById('quiz-q-pos').textContent = q.partOfSpeech;
+            document.getElementById('quiz-q-topic').textContent = `情境主題：${q.topic}`;
+
+            const wordCount = q.sentence.trim().split(/\s+/).length;
+            document.getElementById('quiz-q-wordcount').textContent = `句長：約 ${wordCount} 字`;
+
+            const dotsContainer = document.getElementById('quiz-dots');
+            dotsContainer.innerHTML = currentQuiz.map((_, idx) => {
+                let dotClass = 'bg-slate-200 text-slate-500';
+                if (userAnswers[idx] !== null) {
+                    const correct = userAnswers[idx] === currentQuiz[idx].correctIndex;
+                    dotClass = correct ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white';
+                }
+                if (idx === currentQuestionIndex) {
+                    dotClass += ' ring-2 ring-offset-1 ring-indigo-500 font-bold';
+                }
+                return `<button onclick="jumpToQuestion(${idx})" class="w-6 h-6 rounded-full text-[11px] flex items-center justify-center transition ${dotClass}">${idx + 1}</button>`;
+            }).join('');
+
+            const sentenceEl = document.getElementById('quiz-question-text');
+            if (isAnswered) {
+                const answerWord = q.options[q.correctIndex];
+                sentenceEl.innerHTML = q.sentence.replace(
+                    /_{2,}/g,
+                    `<span class="px-2 py-0.5 mx-1 bg-indigo-100 text-indigo-800 font-bold rounded border-b-2 border-indigo-600">${answerWord}</span>`
+                );
+            } else {
+                sentenceEl.innerHTML = q.sentence.replace(
+                    /_{2,}/g,
+                    `<span class="inline-block w-24 border-b-2 border-slate-400 mx-1 text-center text-indigo-600 font-bold">?</span>`
+                );
+            }
+
+            const labels = ['A', 'B', 'C', 'D'];
+            const optionsContainer = document.getElementById('quiz-options-container');
+            optionsContainer.innerHTML = q.options.map((opt, idx) => {
+                let btnStyle = 'border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 text-slate-800';
+                let badgeStyle = 'bg-slate-100 text-slate-600';
+
+                if (isAnswered) {
+                    if (idx === q.correctIndex) {
+                        btnStyle = 'border-emerald-500 bg-emerald-50 text-emerald-900 font-bold';
+                        badgeStyle = 'bg-emerald-500 text-white';
+                    } else if (idx === selectedIdx) {
+                        btnStyle = 'border-rose-500 bg-rose-50 text-rose-900 font-bold';
+                        badgeStyle = 'bg-rose-500 text-white';
+                    } else {
+                        btnStyle = 'border-slate-200 bg-slate-50 text-slate-400 opacity-75';
+                    }
+                }
+
+                return `
+                    <button onclick="selectOption(${idx})" ${isAnswered ? 'disabled' : ''}
+                        class="w-full text-left p-4 rounded-xl border-2 transition flex items-center justify-between ${btnStyle}">
+                        <div class="flex items-center space-x-3">
+                            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold ${badgeStyle}">
+                                ${labels[idx]}
+                            </span>
+                            <span class="text-base sm:text-lg">${opt}</span>
+                        </div>
+                        ${isAnswered && idx === q.correctIndex ? '<span class="text-emerald-600 text-sm font-bold">✓ 正解</span>' : ''}
+                        ${isAnswered && idx === selectedIdx && idx !== q.correctIndex ? '<span class="text-rose-600 text-sm font-bold">✕ 誤選</span>' : ''}
+                    </button>
+                `;
+            }).join('');
+
+            const expBox = document.getElementById('quiz-explanation-box');
+            if (isAnswered) {
+                expBox.classList.remove('hidden');
+                const isCorrect = selectedIdx === q.correctIndex;
+                const badge = document.getElementById('quiz-feedback-badge');
+                badge.textContent = isCorrect ? '✓ 回答正確！' : `✕ 答錯了（正解為 ${labels[q.correctIndex]}）`;
+                badge.className = isCorrect
+                    ? 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800'
+                    : 'px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+
+                document.getElementById('quiz-translation').textContent = `【整句翻譯】${q.translation}`;
+                document.getElementById('quiz-options-breakdown').innerHTML = q.options.map((opt, idx) => `
+                    <div class="p-2 rounded bg-white border ${idx === q.correctIndex ? 'border-emerald-300 font-semibold text-emerald-900' : 'border-slate-200'}">
+                        (${labels[idx]}) <strong>${opt}</strong>：${q.optionMeanings[idx] || ''}
+                    </div>
+                `).join('');
+                document.getElementById('quiz-rationale').textContent = `【命題解析】${q.explanation}`;
+            } else {
+                expBox.classList.add('hidden');
+            }
+
+            document.getElementById('btn-prev-q').disabled = currentQuestionIndex === 0;
+            const nextBtn = document.getElementById('btn-next-q');
+            if (currentQuestionIndex === 9) {
+                nextBtn.textContent = '完成測驗並生成錯題本 ✓';
+                nextBtn.className = 'px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-md shadow-emerald-100 transition';
+            } else {
+                nextBtn.textContent = '下一題 →';
+                nextBtn.className = 'px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-md shadow-indigo-100 transition';
+            }
+        }
+
+        function selectOption(optionIdx) {
+            if (userAnswers[currentQuestionIndex] !== null) return;
+            userAnswers[currentQuestionIndex] = optionIdx;
+            renderCurrentQuestion();
+        }
+
+        function jumpToQuestion(idx) {
+            currentQuestionIndex = idx;
+            renderCurrentQuestion();
+        }
+
+        function prevQuestion() {
+            if (currentQuestionIndex > 0) {
+                currentQuestionIndex--;
+                renderCurrentQuestion();
+            }
+        }
+
+        function nextQuestion() {
+            if (currentQuestionIndex < 9) {
+                currentQuestionIndex++;
+                renderCurrentQuestion();
+            } else {
+                const unansweredCount = userAnswers.filter(a => a === null).length;
+                if (unansweredCount > 0) {
+                    const firstUnanswered = userAnswers.findIndex(a => a === null);
+                    showToast(`您還有 ${unansweredCount} 題尚未作答，已為您跳轉至第 ${firstUnanswered + 1} 題！`, 'warning');
+                    currentQuestionIndex = firstUnanswered;
+                    renderCurrentQuestion();
+                    return;
+                }
+                finishAndSaveQuiz();
+            }
+        }
+
+        // ==================== 結算、自動錯題本與歷史紀錄保存 ====================
+        async function finishAndSaveQuiz() {
+            let correctCount = 0;
+            const mistakesToAdd = [];
+            const levelStats = {};
+
+            currentQuiz.forEach((q, idx) => {
+                const userAns = userAnswers[idx];
+                const isCorrect = userAns === q.correctIndex;
+                if (isCorrect) correctCount++;
+
+                if (!levelStats[q.level]) levelStats[q.level] = { total: 0, correct: 0 };
+                levelStats[q.level].total++;
+                if (isCorrect) levelStats[q.level].correct++;
+
+                if (!isCorrect) {
+                    mistakesToAdd.push({
+                        id: `${Date.now()}_${idx}_${Math.random().toString(36).substr(2, 5)}`,
+                        date: new Date().toLocaleString('zh-TW', { hour12: false }),
+                        createdAt: Date.now() + idx,
+                        level: q.level,
+                        topic: q.topic,
+                        partOfSpeech: q.partOfSpeech,
+                        sentence: q.sentence,
+                        options: q.options,
+                        optionMeanings: q.optionMeanings,
+                        optionLevels: q.optionLevels || [q.level, q.level, q.level, q.level],
+                        correctIndex: q.correctIndex,
+                        userWrongIndex: userAns,
+                        translation: q.translation,
+                        explanation: q.explanation,
+                        ...(customSyncCode ? { syncCode: customSyncCode } : {})
+                    });
+                }
+            });
+
+            const score = correctCount * 10;
+            const cols = getActiveCollections();
+
+            if (mistakesToAdd.length > 0) {
+                const filteredNew = mistakesToAdd.filter(
+                    nm => !mistakesData.some(em => em.sentence === nm.sentence)
+                );
+                if (cols && currentUser) {
+                    for (const item of filteredNew) {
+                        try {
+                            await addDoc(cols.mistakesCol, item);
+                        } catch (err) {
+                            console.error('儲存錯題至雲端失敗:', err);
+                        }
+                    }
+                } else {
+                    mistakesData = [...filteredNew, ...mistakesData];
+                    updateMistakeBadge();
+                }
+            }
+
+            const historyRecord = {
+                id: Date.now(),
+                createdAt: Date.now(),
+                date: new Date().toLocaleString('zh-TW', { hour12: false }),
+                startLevel: quizConfig.startLevel,
+                endLevel: quizConfig.endLevel,
+                score: score,
+                correctCount: correctCount,
+                wrongCount: 10 - correctCount,
+                questions: currentQuiz.map((q, idx) => ({
+                    ...q,
+                    userAnswer: userAnswers[idx]
+                })),
+                ...(customSyncCode ? { syncCode: customSyncCode } : {})
+            };
+
+            if (cols && currentUser) {
+                try {
+                    await addDoc(cols.historyCol, historyRecord);
+                } catch (err) {
+                    console.error('儲存測驗紀錄至雲端失敗:', err);
+                }
+            } else {
+                historyData.unshift(historyRecord);
+            }
+
+            document.getElementById('result-score').textContent = score;
+            document.getElementById('result-summary-text').textContent =
+                `答對 ${correctCount} 題，答錯 ${10 - correctCount} 題（難度曲線：Level ${quizConfig.startLevel} → Level ${quizConfig.endLevel}）` +
+                (mistakesToAdd.length > 0 ? `，已自動將 ${mistakesToAdd.length} 題加入錯題本！` : '，太神啦！全對無錯題！');
+
+            const statsContainer = document.getElementById('result-level-stats');
+            statsContainer.innerHTML = Object.keys(levelStats).sort().map(lvl => {
+                const s = levelStats[lvl];
+                return `<span class="px-3 py-1 bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200">
+                    Level ${lvl}：${s.correct}/${s.total} 題答對
+                </span>`;
+            }).join('');
+
+            const labels = ['A', 'B', 'C', 'D'];
+            const listContainer = document.getElementById('result-questions-list');
+            listContainer.innerHTML = currentQuiz.map((q, idx) => {
+                const userAns = userAnswers[idx];
+                const isCorrect = userAns === q.correctIndex;
+                const filledSentence = q.sentence.replace(
+                    /_{2,}/g,
+                    `<strong class="text-indigo-700 underline">${q.options[q.correctIndex]}</strong>`
+                );
+
+                return `
+                    <div class="bg-white p-5 rounded-xl border ${isCorrect ? 'border-slate-200' : 'border-rose-300 bg-rose-50/20'} shadow-sm space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center space-x-2">
+                                <span class="font-bold text-slate-800">第 ${idx + 1} 題</span>
+                                <span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs font-bold rounded">Level ${q.level}</span>
+                                <span class="text-xs text-slate-500">${q.topic}</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${isCorrect ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                                ${isCorrect ? '✓ 答對' : `✕ 答錯 (你選 ${labels[userAns]}，正解 ${labels[q.correctIndex]})`}
+                            </span>
+                        </div>
+                        <p class="text-base text-slate-900 leading-relaxed">${filledSentence}</p>
+                        <p class="text-xs text-slate-600">${q.translation}</p>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                            ${q.options.map((opt, oIdx) => `
+                                <div class="p-2 rounded border ${oIdx === q.correctIndex ? 'bg-emerald-50 border-emerald-300 text-emerald-900 font-bold' : (oIdx === userAns ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-slate-50 border-slate-200 text-slate-600')}">
+                                    (${labels[oIdx]}) ${opt}<br><span class="text-[11px] opacity-80">${q.optionMeanings[oIdx] || ''}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <p class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                            <strong>解析：</strong>${q.explanation}
+                        </p>
+                    </div>
+                `;
+            }).join('');
+
+            switchView('result');
+            showToast('測驗紀錄與錯題本已自動同步至您的帳號！', 'success');
+        }
+
+        // ==================== 錯題本管理 ====================
+        function updateMistakeBadge() {
+            const total = mistakesData.length + savedWordsData.length;
+            const badge = document.getElementById('mistake-badge');
+            if (total > 0) {
+                badge.textContent = total;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function switchMistakeTab(tab) {
+            activeMistakeTab = tab;
+            const btnQ = document.getElementById('tab-mistake-questions');
+            const btnW = document.getElementById('tab-mistake-words');
+            const filterWrapper = document.getElementById('mistake-filter-wrapper');
+            const listQ = document.getElementById('mistake-list-container');
+            const listW = document.getElementById('saved-words-container');
+
+            if (tab === 'questions') {
+                btnQ.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition flex items-center space-x-1.5';
+                btnW.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition flex items-center space-x-1.5';
+                filterWrapper.classList.remove('hidden');
+                listQ.classList.remove('hidden');
+                listW.classList.add('hidden');
+                renderMistakeBook();
+            } else {
+                btnW.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition flex items-center space-x-1.5';
+                btnQ.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition flex items-center space-x-1.5';
+                filterWrapper.classList.add('hidden');
+                listQ.classList.add('hidden');
+                listW.classList.remove('hidden');
+                renderSavedWordsBook();
+            }
+        }
+
+        function renderMistakeBook() {
+            document.getElementById('tab-count-questions').textContent = mistakesData.length;
+            document.getElementById('tab-count-words').textContent = savedWordsData.length;
+
+            if (activeMistakeTab === 'words') {
+                renderSavedWordsBook();
+                return;
+            }
+
+            const filterLvl = document.getElementById('mistake-filter-level').value;
+            const filtered = filterLvl === 'ALL'
+                ? mistakesData
+                : mistakesData.filter(m => String(m.level) === filterLvl);
+
+            document.getElementById('mistake-total-count').textContent = `${filtered.length} 題`;
+            const container = document.getElementById('mistake-list-container');
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-3">
+                        <div class="text-4xl">🎉</div>
+                        <h3 class="text-lg font-bold text-slate-800">目前沒有符合條件的錯題！</h3>
+                        <p class="text-sm text-slate-500">繼續保持，或前往首頁挑戰更高難度的單字模擬題吧！</p>
+                        <button onclick="switchView('home')" class="mt-2 px-5 py-2 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 transition">
+                            開始新測驗
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const labels = ['A', 'B', 'C', 'D'];
+            container.innerHTML = filtered.map(m => {
+                const filledSentence = m.sentence.replace(
+                    /_{2,}/g,
+                    `<span class="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 font-bold rounded">${m.options[m.correctIndex]}</span>`
+                );
+
+                return `
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2.5 py-1 bg-rose-100 text-rose-800 text-xs font-bold rounded-lg">Level ${m.level}</span>
+                                <span class="px-2.5 py-1 bg-slate-100 text-slate-600 text-xs font-medium rounded-lg">${m.partOfSpeech}</span>
+                                <span class="text-xs text-slate-400">收錄時間：${m.date}</span>
+                            </div>
+                            <button onclick="removeMistake('${m.id}')" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition">
+                                ✓ 標記已熟記並移除
+                            </button>
+                        </div>
+
+                        <p class="text-lg text-slate-900 font-medium leading-relaxed">${filledSentence}</p>
+                        <p class="text-sm text-slate-600">${m.translation}</p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            ${m.options.map((opt, idx) => {
+                                const optLvl = (Array.isArray(m.optionLevels) && m.optionLevels[idx]) ? m.optionLevels[idx] : m.level;
+                                return `
+                                    <div class="p-2.5 rounded-lg border flex flex-wrap items-center justify-between gap-1.5 ${idx === m.correctIndex ? 'bg-emerald-50 border-emerald-300 text-emerald-900 font-bold' : (idx === m.userWrongIndex ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-slate-50 border-slate-200 text-slate-600')}">
+                                        <div>
+                                            <span>(${labels[idx]}) ${opt} — ${m.optionMeanings[idx] || ''}</span>
+                                            ${idx === m.correctIndex ? '<span class="ml-1">(✓ 正解)</span>' : ''}
+                                            ${idx === m.userWrongIndex ? '<span class="ml-1">(✕ 你的誤選)</span>' : ''}
+                                        </div>
+                                        ${renderWordLevelBadge(optLvl)}
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <p class="text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200 leading-relaxed">
+                            <strong>解題關鍵：</strong>${m.explanation}
+                        </p>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function removeMistake(id) {
+            const target = mistakesData.find(m => String(m.id) === String(id));
+            const cols = getActiveCollections();
+
+            if (cols && currentUser && target && target.firestoreId) {
+                try {
+                    await deleteDoc(doc(cols.mistakesCol, target.firestoreId));
+                    showToast('已從雲端錯題本移除該題！', 'success');
+                    return;
+                } catch (err) {
+                    console.error('刪除錯題失敗:', err);
+                }
+            }
+
+            mistakesData = mistakesData.filter(m => String(m.id) !== String(id));
+            updateMistakeBadge();
+            renderMistakeBook();
+            showToast('已從錯題本移除該題！', 'success');
+        }
+
+        function renderSavedWordsBook() {
+            document.getElementById('mistake-total-count').textContent = `${savedWordsData.length} 個單字`;
+            const container = document.getElementById('saved-words-container');
+
+            if (savedWordsData.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-3">
+                        <div class="text-4xl">📌</div>
+                        <h3 class="text-lg font-bold text-slate-800">尚未收藏任何單字！</h3>
+                        <p class="text-sm text-slate-500">在測驗題目或解析中，對任何英文單字按「右鍵」即可一鍵加入單字錯題本。</p>
+                        <button onclick="switchView('home')" class="mt-2 px-5 py-2 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 transition">
+                            前往測驗並收藏單字
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            // 自動為先前已收藏但尚未判定級數的舊單字補齊大考級數
+            savedWordsData.forEach(w => {
+                if ((w.level === undefined || w.level === null) && !enrichingWordIds.has(w.id)) {
+                    const known = findKnownMeaningForWord(w.word);
+                    if (known.level) {
+                        updateSavedWordInfoInStorage(w.id, { level: known.level }, w.firestoreId);
+                    } else {
+                        fetchWordInfoWithAI(w.id, w.firestoreId, w.word, w.context || '', w.meaning || '');
+                    }
+                }
+            });
+
+            container.innerHTML = savedWordsData.map(w => {
+                const safeWordAttr = String(w.word || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                const safeMeaningVal = String(w.meaning || '').replace(/"/g, '&quot;');
+                const currentLvl = Number(w.level) || 0;
+                return `
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-3">
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-lg font-extrabold text-indigo-700">${w.word}</h3>
+                                    ${renderWordLevelBadge(w.level)}
+                                    <button onclick="speakWord('${safeWordAttr}')" class="w-7 h-7 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs transition" title="朗讀發音">
+                                        🔊
+                                    </button>
+                                </div>
+                                <span class="text-[11px] text-slate-400">${w.date || ''}</span>
+                            </div>
+
+                            <!-- 字義顯示與行內編輯區 -->
+                            <div id="word-meaning-display-${w.id}" class="flex items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+                                <span class="text-xs font-medium text-slate-800">${w.meaning || '（尚未填寫字義）'}</span>
+                                <button onclick="toggleEditWordMeaning('${w.id}', true)" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-bold whitespace-nowrap">
+                                    ✏️ 編輯
+                                </button>
+                            </div>
+
+                            <div id="word-meaning-edit-${w.id}" class="hidden space-y-2 bg-indigo-50/50 p-2.5 rounded-xl border border-indigo-200">
+                                <div class="flex items-center gap-1.5">
+                                    <select id="input-word-level-${w.id}" class="border border-indigo-300 bg-white rounded-lg px-2 py-1.5 text-xs font-bold text-slate-700 outline-none">
+                                        <option value="0" ${currentLvl === 0 ? 'selected' : ''}>未標註</option>
+                                        <option value="1" ${currentLvl === 1 ? 'selected' : ''}>1級單 (L1)</option>
+                                        <option value="2" ${currentLvl === 2 ? 'selected' : ''}>2級單 (L2)</option>
+                                        <option value="3" ${currentLvl === 3 ? 'selected' : ''}>3級單 (L3)</option>
+                                        <option value="4" ${currentLvl === 4 ? 'selected' : ''}>4級單 (L4)</option>
+                                        <option value="5" ${currentLvl === 5 ? 'selected' : ''}>5級單 (L5)</option>
+                                        <option value="6" ${currentLvl === 6 ? 'selected' : ''}>6級單 (L6)</option>
+                                        <option value="7" ${currentLvl === 7 ? 'selected' : ''}>6級以上</option>
+                                    </select>
+                                    <input type="text" id="input-word-meaning-${w.id}" value="${safeMeaningVal}" class="flex-1 border border-indigo-300 bg-white rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="輸入詞性與中文解釋">
+                                </div>
+                                <div class="flex justify-end gap-1.5">
+                                    <button onclick="toggleEditWordMeaning('${w.id}', false)" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs hover:bg-slate-50">
+                                        取消
+                                    </button>
+                                    <button onclick="saveEditedWordMeaning('${w.id}')" class="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">
+                                        儲存變更
+                                    </button>
+                                </div>
+                            </div>
+
+                            ${w.context ? `<p class="text-xs text-slate-500 italic leading-relaxed border-l-2 border-indigo-200 pl-2.5">「${w.context}」</p>` : ''}
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-100 flex justify-end">
+                            <button onclick="removeSavedWord('${w.id}')" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition">
+                                ✓ 已熟記並移除
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleEditWordMeaning(id, isEditing) {
+            const displayEl = document.getElementById(`word-meaning-display-${id}`);
+            const editEl = document.getElementById(`word-meaning-edit-${id}`);
+            if (!displayEl || !editEl) return;
+
+            if (isEditing) {
+                displayEl.classList.add('hidden');
+                editEl.classList.remove('hidden');
+                const input = document.getElementById(`input-word-meaning-${id}`);
+                if (input) input.focus();
+            } else {
+                editEl.classList.add('hidden');
+                displayEl.classList.remove('hidden');
+            }
+        }
+
+        async function saveEditedWordMeaning(id) {
+            const input = document.getElementById(`input-word-meaning-${id}`);
+            const levelSelect = document.getElementById(`input-word-level-${id}`);
+            if (!input) return;
+            const newMeaning = input.value.trim() || '（尚未填寫字義）';
+            const newLevel = levelSelect ? parseInt(levelSelect.value, 10) : 0;
+            await updateSavedWordInfoInStorage(id, { meaning: newMeaning, level: newLevel });
+            toggleEditWordMeaning(id, false);
+            showToast('已更新單字級數與解釋並同步至帳號！', 'success');
+        }
+
+        async function removeSavedWord(id) {
+            const target = savedWordsData.find(w => String(w.id) === String(id));
+            const cols = getActiveCollections();
+
+            if (cols && currentUser && target && target.firestoreId) {
+                try {
+                    await deleteDoc(doc(cols.wordsCol, target.firestoreId));
+                    showToast('已將單字從單字錯題本移除！', 'success');
+                    return;
+                } catch (err) {
+                    console.error('刪除單字錯題失敗:', err);
+                }
+            }
+
+            savedWordsData = savedWordsData.filter(w => String(w.id) !== String(id));
+            updateMistakeBadge();
+            renderSavedWordsBook();
+            showToast('已將單字從單字錯題本移除！', 'success');
+        }
+
+        // ==================== 歷史測驗紀錄管理 ====================
+        function renderHistory() {
+            const container = document.getElementById('history-list-container');
+            if (historyData.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-3">
+                        <div class="text-4xl">📝</div>
+                        <h3 class="text-lg font-bold text-slate-800">目前尚無測驗紀錄</h3>
+                        <p class="text-sm text-slate-500">完成一回 10 題單字模擬測驗後，系統會自動在此保存您的成績與完整試題。</p>
+                        <button onclick="switchView('home')" class="mt-2 px-5 py-2 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 transition">
+                            開始第一回測驗
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = historyData.map(h => {
+                const scoreColor = h.score >= 80 ? 'text-emerald-600 bg-emerald-50 border-emerald-200' : (h.score >= 60 ? 'text-indigo-600 bg-indigo-50 border-indigo-200' : 'text-rose-600 bg-rose-50 border-rose-200');
+                return `
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center space-x-4">
+                            <div class="w-14 h-14 rounded-xl border ${scoreColor} flex flex-col items-center justify-center font-extrabold">
+                                <span class="text-lg leading-none">${h.score}</span>
+                                <span class="text-[10px] font-medium mt-0.5">分</span>
+                            </div>
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-bold text-slate-900 text-sm">難度曲線：Level ${h.startLevel} → Level ${h.endLevel}</span>
+                                    <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">答對 ${h.correctCount} / 10 題</span>
+                                </div>
+                                <p class="text-xs text-slate-400 mt-1">測驗時間：${h.date}</p>
+                            </div>
+                        </div>
+                        <button onclick="openHistoryModal('${h.id}')" class="px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition self-start sm:self-center">
+                            檢視完整試題與解析 →
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openHistoryModal(id) {
+            const record = historyData.find(h => String(h.id) === String(id));
+            if (!record) return;
+
+            document.getElementById('modal-title').textContent = `測驗詳情回顧（得分：${record.score} 分）`;
+            document.getElementById('modal-subtitle').textContent = `測驗時間：${record.date} ｜ 難度設定：Level ${record.startLevel} → Level ${record.endLevel}`;
+
+            const labels = ['A', 'B', 'C', 'D'];
+            const bodyEl = document.getElementById('modal-body');
+            bodyEl.innerHTML = (record.questions || []).map((q, idx) => {
+                const isCorrect = q.userAnswer === q.correctIndex;
+                const filledSentence = q.sentence.replace(
+                    /_{2,}/g,
+                    `<strong class="text-indigo-700 underline">${q.options[q.correctIndex]}</strong>`
+                );
+                return `
+                    <div class="p-4 rounded-xl border ${isCorrect ? 'border-slate-200 bg-white' : 'border-rose-200 bg-rose-50/30'} space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-700">第 ${idx + 1} 題（Level ${q.level} · ${q.partOfSpeech}）</span>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isCorrect ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                                ${isCorrect ? '✓ 答對' : `✕ 誤選 (${labels[q.userAnswer]})，正解 (${labels[q.correctIndex]})`}
+                            </span>
+                        </div>
+                        <p class="text-sm font-medium text-slate-900 leading-relaxed">${filledSentence}</p>
+                        <p class="text-xs text-slate-600">${q.translation}</p>
+                        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                            ${q.options.map((opt, oIdx) => `
+                                <div class="px-2 py-1.5 rounded border ${oIdx === q.correctIndex ? 'bg-emerald-50 border-emerald-300 text-emerald-900 font-bold' : 'bg-slate-50 border-slate-200 text-slate-600'}">
+                                    (${labels[oIdx]}) ${opt}：${q.optionMeanings[oIdx] || ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                        <p class="text-[11px] text-slate-600 bg-slate-50 p-2 rounded border border-slate-200">
+                            <strong>解析：</strong>${q.explanation}
+                        </p>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('history-modal').classList.remove('hidden');
+        }
+
+        function closeHistoryModal() {
+            document.getElementById('history-modal').classList.add('hidden');
+        }
+
+        let clearHistoryConfirmPending = false;
+        async function clearAllHistory() {
+            if (historyData.length === 0) {
+                showToast('目前沒有可清除的測驗紀錄。', 'info');
+                return;
+            }
+            if (!clearHistoryConfirmPending) {
+                clearHistoryConfirmPending = true;
+                showToast('請在 4 秒內再點擊一次「清除所有紀錄」以確認清空！', 'warning');
+                setTimeout(() => { clearHistoryConfirmPending = false; }, 4000);
+                return;
+            }
+            clearHistoryConfirmPending = false;
+
+            const cols = getActiveCollections();
+            if (cols && currentUser) {
+                for (const item of historyData) {
+                    if (item.firestoreId) {
+                        try {
+                            await deleteDoc(doc(cols.historyCol, item.firestoreId));
+                        } catch (err) {
+                            console.error('清除雲端歷史紀錄失敗:', err);
+                        }
+                    }
+                }
+            }
+            historyData = [];
+            renderHistory();
+            showToast('已清除所有歷史測驗紀錄！', 'success');
+        }
+
+        // ==================== 將所有 HTML 互動函式掛載至全域 window ====================
+        Object.assign(window, {
+            switchView,
+            openAccountModal,
+            closeAccountModal,
+            signInWithGoogleAccount,
+            signOutGoogleAccount,
+            applyCustomSyncCode,
+            resetToPrimaryAccount,
+            copyAccountUid,
+            openApiKeyModal,
+            closeApiKeyModal,
+            saveApiKey,
+            clearApiKey,
+            addWordFromContextMenu,
+            speakContextMenuWord,
+            speakWord,
+            validateLevels,
+            applyPreset,
+            startQuiz,
+            selectOption,
+            jumpToQuestion,
+            prevQuestion,
+            nextQuestion,
+            switchMistakeTab,
+            renderMistakeBook,
+            removeMistake,
+            toggleEditWordMeaning,
+            saveEditedWordMeaning,
+            removeSavedWord,
+            openHistoryModal,
+            closeHistoryModal,
+            clearAllHistory
+        });
+    </script>
+</body>
+</html>
